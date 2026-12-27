@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<title>Flightwar</title>
+<meta name="claude:search" content="Jeu de combat 3D en deathmatch, jouable dans le navigateur à la souris ou à la manette, dans l'esprit des jeux de guerre arcade. On choisit un avion, un hélicoptère, un char ou un antiaérien au hangar, on décolle d'une des cinq pistes et on se bat contre des pilotes IA dans une ville en ruines au coucher du soleil ou un fjord d'automne : canons, missiles, roquettes, leurres, obus, crashs avec cratères. Chaque manche rapporte des pièces pour débloquer des appareils à la boutique.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=Overpass:wght@400;600;700;800;900&display=swap">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
+<style>
+/* Langage visuel : la signalisation d'aérodrome. Jaune sur noir = où tu es, noir sur jaune = où aller, blanc sur rouge = danger. */
+:root{color-scheme:dark;--noir:#15181b;--blanc:#fbfaf4;--jaune:#ffc629;--rouge:#d3281b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}body{margin:0;background:var(--noir);color:var(--blanc);font:400 17px/1.5 Overpass,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3,p,ul,ol,dl,dd,table{margin:0;padding:0}ul,ol{list-style:none}
+h2{font-weight:900;line-height:1.05;letter-spacing:-.015em;text-wrap:balance}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--jaune);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-canon" viewBox="0 0 16 34"><path fill="currentColor" d="M4.6 13C4.6 7.4 6.2 3.4 8 1.4c1.800 2 3.400 6 3.400 11.600zM4 15h8v14H4zM3.400 30.400h9.200V33H3.400z"/></symbol>
+<symbol id="i-missile" viewBox="0 0 16 34"><path fill="currentColor" d="M8 .8c1.500 2.200 2.300 4.700 2.300 7.600v2.400l2.900 3.800v1.800l-2.900-1.300v6.700l4.200 5.600V31l-4.200-1.700V33H5.700v-3.700L1.500 31v-3.600l4.200-5.600v-6.700l-2.900 1.300v-1.800l2.900-3.800V8.400C5.700 5.500 6.500 3 8 .8z"/></symbol>
+<symbol id="i-roquette" viewBox="0 0 16 34"><path fill="currentColor" d="M3 9l1.400 4v12L6 28H0l1.600-3V13zM8 2l1.400 4v18l1.600 3H5l1.600-3V6zM13 9l1.400 4v12l1.600 3h-6l1.600-3V13z"/></symbol>
+<symbol id="i-leurre" viewBox="0 0 16 34"><path fill="currentColor" d="M8 4l1.500 6.500L14 7l-3 5 5 1.500-5 1.500 3 5-4.500-3.500L8 23l-1.500-6.500L2 20l3-5-5-1.500L5 12 2 7l4.500 3.500zM7 25h2v8H7z"/></symbol>
+<symbol id="i-obus" viewBox="0 0 16 34"><path fill="currentColor" d="M8 .8C5.200 4 3.900 8 3.800 12.500h8.400C12.100 8 10.800 4 8 .8zM3.600 14h8.800v2.200H3.600zM3.200 17.700h9.600V31H3.200zM2.400 32.200h11.200v1.400H2.400z"/></symbol>
+<symbol id="i-fumi" viewBox="0 0 16 34"><path fill="currentColor" d="M5.500 22h5v11h-5zM8 3a4 4 0 0 1 3.900 3.100A3.600 3.600 0 0 1 12.600 13 3.500 3.500 0 0 1 8 15.800 3.500 3.500 0 0 1 3.400 13a3.600 3.600 0 0 1 .7-6.900A4 4 0 0 1 8 3zM7 17.500h2V21H7z"/></symbol>
+<symbol id="i-piece" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.400" fill="#ffc629" stroke="#15181b" stroke-width="1.200"/><circle cx="12" cy="12" r="8.300" fill="none" stroke="#a86c00" stroke-width="1.400"/><g fill="#7a4d00"><path id="pale" d="M12 12c-1.900-1.500-2.300-4-1.100-6.100.4-.6 1.800-.6 2.200 0C14.300 8 13.900 10.500 12 12z"/><use href="#pale" transform="rotate(120 12 12)"/><use href="#pale" transform="rotate(240 12 12)"/><circle cx="12" cy="12" r="1.700"/></g></symbol>
+</defs></svg>
+
+<style>
+#scene{position:fixed;inset:0;background:linear-gradient(#5d86ab,#c9b9a3 62%,#23434e 62%,#122a33);color:var(--blanc);overflow:hidden;container:scene/size;user-select:none;-webkit-user-select:none}
+#vue,#hud{position:absolute;inset:0;width:100%;height:100%;display:block}#vue{opacity:0;transition:opacity .6s}.pret #vue{opacity:1}
+#hud{touch-action:none}[data-ecran=hangar] #hud{cursor:grab}[data-ecran=hangar] #hud:active{cursor:grabbing}
+#charge{position:absolute;left:50%;top:44%;translate:-50% -50%;width:min(340px,76%);z-index:3;font-weight:700;text-align:center}
+#charge i{display:block;height:8px;margin-top:12px;background:rgba(21,24,27,.45)}#charge b{display:block;width:0;height:100%;background:var(--jaune)}
+.e{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}.pret .e{opacity:1}.e :is(button,select,label,.defile){pointer-events:auto}
+.jaune{min-height:52px;padding:4px 26px 0;border:0;border-radius:4px;background:var(--jaune);color:var(--noir);font-weight:900;font-size:21px;box-shadow:inset 0 0 0 3px var(--jaune),inset 0 0 0 5px var(--noir)}
+.jaune:hover{background:#ffd75f}.contour{min-height:52px;padding:4px 20px 0;border:2px solid var(--blanc);border-radius:4px;background:rgba(21,24,27,.55);font-weight:700;font-size:18px}.contour:hover{background:rgba(21,24,27,.85)}
+
+/* Aide de la manette : visible seulement quand on s'en sert */
+#aide{display:none;position:absolute;left:0;right:0;bottom:0;z-index:2;justify-content:center;gap:4px 22px;height:32px;align-items:center;background:var(--noir);font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden}#aide span{padding-top:3px}#aide kbd{min-width:26px;padding:3px 6px 1px;margin-right:3px;border:2px solid var(--blanc);border-radius:13px;font-size:13px;line-height:1.1}
+.manette.enmenu #aide{display:flex}.manette.enmenu .e{bottom:32px}.manette :focus{outline:4px solid var(--jaune);outline-offset:3px}
+
+/* Hangar */
+.hangar{display:grid;grid-template:auto 1fr auto/1fr;gap:10px;padding:clamp(16px,3cqw,40px);background:linear-gradient(90deg,rgba(15,18,21,.74),rgba(15,18,21,.42) 27%,transparent 46%),linear-gradient(0deg,rgba(15,18,21,.66),transparent 34%)}
+.fiche{width:min(370px,34cqw);align-self:center}
+.fiche #role{font-weight:700;font-size:18px;color:var(--jaune)}
+.fiche h2{font-size:clamp(34px,4.6cqw,60px);margin:2px 0 12px}
+.fiche #texte{font-size:17px;line-height:1.45}
+#stats{display:grid;gap:9px;margin:20px 0}#stats li{display:grid;grid-template-columns:138px 1fr;align-items:center;font-weight:600;font-size:16px;line-height:1.2}
+#stats i{height:9px;background:rgba(251,250,244,.24)}#stats b{display:block;height:100%;background:var(--blanc);transition:width .35s}
+#armes-f{font-size:16px;font-weight:600}#armes-f li{padding:5px 0 3px;border-top:1px solid rgba(251,250,244,.3)}
+.bas{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px clamp(16px,2.4cqw,36px);align-items:end}
+.cartes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.cartes button{position:relative;padding:0 8px 7px;border:2px solid rgba(251,250,244,.35);border-radius:4px;background:rgba(21,24,27,.62);text-align:left;font-weight:800;font-size:17px;line-height:1.15}
+.cartes button:hover{border-color:var(--blanc)}.cartes img{display:block;width:calc(100% + 16px);margin:0 -8px -5px;aspect-ratio:2;object-fit:cover}
+.cartes button[aria-pressed=true]{background:var(--noir);border-color:var(--jaune);color:var(--jaune);box-shadow:inset 0 0 0 1px var(--jaune)}
+.piece{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
+.prix{position:absolute;top:4px;right:4px;display:flex;align-items:center;gap:3px;padding:3px 6px 1px 4px;border-radius:3px;background:var(--noir);color:var(--blanc);font:700 13px/1.1 B612,"Segoe UI",sans-serif}
+.cartes .verrou img{filter:brightness(.34) contrast(1.1)}.cartes .verrou{color:#b9bebf}.cartes button:disabled{cursor:not-allowed}
+.solde{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;text-shadow:0 1px 3px rgba(10,14,16,.7)}.solde b{font:700 21px/1 B612,"Segoe UI",sans-serif;padding-top:1px}.solde .piece{width:28px;height:28px}
+.haut{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.haut h1{flex:1;font-weight:900;font-size:clamp(24px,2.5cqw,34px);line-height:1;letter-spacing:-.025em;padding-top:5px;white-space:nowrap}.haut .solde{padding:7px 14px 5px 8px;min-height:44px;border-radius:4px;background:rgba(21,24,27,.78);text-shadow:none}.haut button{min-height:44px;padding:3px 15px 0;border:2px solid rgba(251,250,244,.45);border-radius:4px;background:rgba(21,24,27,.6);font-weight:700;font-size:16px}.haut button:hover{border-color:var(--blanc);background:rgba(21,24,27,.85)}
+.partie{display:grid;grid-template-columns:repeat(4,auto) 1fr;gap:10px 14px;align-items:end}
+.partie label{font-size:14px;font-weight:600;line-height:1.2}.partie select{display:block;width:100%;min-height:44px;margin-top:3px;padding:3px 26px 0 0;border:0;border-bottom:2px solid var(--blanc);border-radius:0;background:none;font-weight:800;font-size:17px;appearance:none;background:linear-gradient(45deg,transparent 50%,currentColor 50%) right 7px center/7px 7px no-repeat,linear-gradient(-45deg,transparent 50%,currentColor 50%) right 0 center/7px 7px no-repeat;cursor:pointer}.partie option{color:#15181b;background:#fff}
+.partie .jaune{justify-self:end;align-self:end}
+.partie{grid-template-columns:repeat(5,auto) 1fr}
+@container scene (max-width:1900px){.partie{grid-template-columns:repeat(6,1fr)}.partie label{grid-column:span 2}.partie label:nth-child(-n+2){grid-column:span 3}.partie .jaune{grid-column:1/-1;justify-self:stretch}}
+@container scene (max-width:1240px){.cartes button{font-size:15px;padding:0 6px 6px;letter-spacing:-.01em}.cartes img{width:calc(100% + 12px);margin:0 -6px -4px}.prix{font-size:12px;padding:2px 4px 0 3px}}
+@container scene (max-width:760px){.hangar{grid-template:auto auto 1fr/1fr;align-content:space-between;background:linear-gradient(rgba(15,18,21,.72),transparent 40%),linear-gradient(0deg,rgba(15,18,21,.82),rgba(15,18,21,.5) 34%,transparent 52%)}
+.fiche{width:auto;align-self:start}.fiche h2{margin-bottom:6px}.fiche #texte{font-size:16px}#stats,#armes-f{display:none}.bas{grid-template-columns:1fr;align-self:end}.cartes{display:flex;overflow-x:auto;scrollbar-width:none;margin-right:calc(-1*clamp(16px,3cqw,40px));padding-right:16px}.cartes button{flex:0 0 112px;font-size:16px;padding:0 8px 5px}.cartes img{width:calc(100% + 16px);margin:0 -8px -5px}.partie{gap:8px 14px}}
+@container scene (max-width:480px){.partie{gap:4px 14px}}
+
+/* Fenêtre basse : la fiche se resserre pour que le bouton de départ reste visible */
+@container scene (min-width:761px) and (max-height:760px){#armes-f{display:none}}
+@container scene (min-width:761px) and (max-height:690px){.hangar{padding-top:18px;padding-bottom:18px}.fiche h2{font-size:clamp(30px,4cqw,46px);margin-bottom:5px}.fiche #texte{font-size:16px;line-height:1.38}#stats{gap:6px;margin:12px 0}.manette .cartes img{aspect-ratio:2.35}}
+@container scene (min-width:761px) and (max-height:800px){.manette #armes-f{display:none}}@container scene (min-width:761px) and (max-height:600px){.manette #texte{display:none}}
+
+/* Boutique */
+.boutique{display:grid;grid-template:auto auto 1fr/1fr;gap:14px;align-content:space-between;padding:clamp(16px,3cqw,40px);background:linear-gradient(rgba(15,18,21,.70),transparent 34%),linear-gradient(0deg,rgba(15,18,21,.80),transparent 46%)}
+.titre h2{font-size:clamp(34px,4.6cqw,60px)}.titre p{max-width:27em;margin-top:4px;font-size:17px;line-height:1.4;font-weight:600}
+.rayon{align-self:end;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;pointer-events:auto}
+.article{position:relative;display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:0 16px 14px;border:2px solid rgba(251,250,244,.35);border-radius:4px;background:rgba(21,24,27,.72);cursor:pointer}.article:hover{border-color:var(--blanc)}.article.vu{border-color:var(--jaune);background:var(--noir);box-shadow:inset 0 0 0 1px var(--jaune)}
+.article img{grid-column:1/-1;width:min(100%,230px);margin:-4px auto -10px;aspect-ratio:2;object-fit:cover}.article h3{grid-column:1/-1;font-weight:900;font-size:clamp(17px,1.6cqw,22px);line-height:1.15}
+.niv{align-self:center;font-weight:600;font-size:15px}.niv i{display:block;width:86px;height:8px;margin-top:3px;background:linear-gradient(90deg,var(--jaune) calc(var(--n)*20%),rgba(251,250,244,.28) 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 14.400px,transparent 14.400px 17.900px);mask:repeating-linear-gradient(90deg,#000 0 14.400px,transparent 14.400px 17.900px)}
+.tarif{display:flex;align-items:center;gap:7px;font:700 27px/1 B612,"Segoe UI",sans-serif}.tarif .piece{width:26px;height:26px}
+.article .jaune{grid-column:1/-1;margin-top:12px;padding:4px 8px 0;min-height:46px;font-size:18px}.article .jaune:disabled{background:rgba(251,250,244,.16);color:var(--blanc);box-shadow:none;font-weight:700;font-size:16px;cursor:default}
+.article.mien .tarif{visibility:hidden}.article.mien .niv span::after{content:", à toi";color:var(--jaune);font-weight:800}
+@container scene (max-width:900px){.rayon{grid-template-columns:1fr 1fr;gap:10px}.article{padding:0 12px 10px}.article img{width:min(100%,150px)}.tarif{font-size:21px}.tarif .piece{width:21px;height:21px}.article .jaune{margin-top:8px;min-height:44px;font-size:16px}}
+@container scene (max-width:560px){.titre p{font-size:16px;margin-top:8px}.article{grid-template-columns:1fr}.article img{width:112px;margin:16px auto -8px}.tarif{position:absolute;top:9px;right:10px}}
+@container scene (max-width:560px) and (max-height:650px){.titre p{display:none}.article img{width:92px;margin:10px auto -8px 0}.article .jaune{min-height:40px;margin-top:6px}}
+
+/* En vol */
+.vol{font-weight:700;text-shadow:0 1px 3px rgba(10,14,16,.75)}
+.vol>*{position:absolute}
+.temps{left:clamp(14px,2cqw,28px);top:clamp(12px,2cqw,24px);display:flex;align-items:stretch;gap:12px;text-shadow:none}
+.temps strong{display:grid;place-items:center;padding:5px 12px 0;background:var(--noir);border:2px solid var(--blanc);border-radius:4px;font:700 25px/1 B612,"Segoe UI",sans-serif}
+.temps div{display:grid;grid-template-columns:auto auto;gap:0 10px;align-content:center;font-size:16px;line-height:1.25;text-shadow:0 1px 3px rgba(10,14,16,.8)}.temps div b{font-family:B612,"Segoe UI",sans-serif;text-align:right}.temps .toi{color:var(--jaune)}
+.fil{right:clamp(14px,2cqw,28px);top:clamp(12px,2cqw,24px);text-align:right;font-weight:600;font-size:15.5px;line-height:1.5}.fil b{font-weight:800}.fil .toi{color:var(--jaune)}
+.alerte{left:50%;top:clamp(120px,21cqh,190px);translate:-50%;padding:8px 18px 4px;background:var(--rouge);border:2px solid var(--blanc);border-radius:4px;font-weight:900;font-size:clamp(17px,1.9cqw,24px);line-height:1.15;text-shadow:none;white-space:nowrap;text-align:center;animation:bat .5s infinite alternate}.alerte span{display:block;font-weight:700;font-size:15px}
+@keyframes bat{to{background:#8e130a}}.alerte.bon{background:var(--jaune);border-color:var(--noir);color:var(--noir);animation:none}
+.tableau-bord{left:clamp(14px,2cqw,28px);bottom:clamp(12px,2cqw,24px);display:flex;align-items:center;gap:10px}
+.coque{position:relative;width:clamp(84px,9.5cqw,124px);aspect-ratio:1}.coque img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(10,14,16,.8))}.coque::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(20deg,#ff3a26,#ff7a26);opacity:calc(var(--deg,0)*.9);-webkit-mask:var(--sil) center/contain no-repeat;mask:var(--sil) center/contain no-repeat}
+.coque #sil2{position:absolute;inset:0}.coque b{position:absolute;left:0;top:-9px;font:700 17px B612,"Segoe UI",sans-serif}
+.tableau-bord dl{display:grid;grid-template-columns:auto auto;gap:0 12px;font-size:15.5px;line-height:1.36}.tableau-bord dd{font:700 17px/1.36 B612,"Segoe UI",sans-serif}
+.gaz{width:9px;align-self:stretch;margin:10px 0;border:1.5px solid var(--blanc);background:linear-gradient(0deg,var(--jaune) var(--g,100%),rgba(21,24,27,.45) 0)}
+#armes{left:50%;bottom:clamp(12px,2cqw,24px);translate:-50%;display:flex;gap:7px;text-shadow:none}
+#armes li{min-width:112px;padding:6px 11px 5px;border-radius:4px;background:rgba(21,24,27,.68);border:2px solid rgba(251,250,244,.4);font-size:14px;line-height:1.2}#armes .actif{background:var(--jaune);border-color:var(--jaune);color:var(--noir);box-shadow:inset 0 0 0 2px var(--noir)}
+#armes.bloque li{opacity:.5}#armes.bloque .actif{background:rgba(21,24,27,.68);border-color:rgba(251,250,244,.4);color:inherit;box-shadow:none}
+#armes b{display:flex;align-items:center;gap:7px;height:32px;font:700 20px B612,"Segoe UI",sans-serif}#armes svg{width:12px;height:26px;flex:none}#armes .rang{gap:5px}
+#radar{right:clamp(14px,2cqw,28px);bottom:clamp(12px,2cqw,24px);width:clamp(118px,14.5cqw,190px);aspect-ratio:1}
+
+
+.radar-r{right:clamp(14px,2cqw,28px);bottom:clamp(12px,2cqw,24px)}.radar-r #radar{display:block}
+@container scene (max-width:1240px){#armes{left:58.5%;width:max-content}}
+@container scene (max-width:1000px){#armes{left:50%}#armes li{min-width:0;padding:5px 8px 3px}#armes li>span{display:none}.tableau-bord{flex-direction:column;align-items:start;gap:4px}.gaz{display:none}.fil li:nth-child(n+4){display:none}}
+@container scene (max-width:560px){.alerte{top:162px}.temps strong{font-size:20px}.fil{top:78px;font-size:14px}.fil li:nth-child(n+3){display:none}.tableau-bord{bottom:84px}.radar-r{bottom:84px}#armes{gap:4px;width:calc(100% - 24px);justify-content:center}#armes b{font-size:17px;gap:4px}#armes svg{width:9px;height:22px}#armes .rang{gap:2px}.coque{width:70px}}
+
+/* Abattu */
+.abattu{display:flex;flex-direction:column;justify-content:space-between;padding:clamp(16px,3cqw,40px);background:linear-gradient(0deg,rgba(15,18,21,.8),transparent 44%)}
+.rouge{align-self:start;padding:14px 22px 11px;background:var(--rouge);border-radius:4px;box-shadow:inset 0 0 0 3px var(--rouge),inset 0 0 0 5px var(--blanc);font-weight:600}.rouge h2{font-size:clamp(34px,4.6cqw,58px)}
+.retour{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px clamp(18px,3cqw,44px);align-items:end}.retour>p{font-weight:700;font-size:19px;line-height:1.3}
+.retour .n{display:flex;align-items:center;gap:16px;font-size:21px}#rebours{display:grid;place-items:center;width:92px;height:92px;background:var(--noir);border:3px solid var(--blanc);border-radius:4px;font:700 60px/1 B612,"Segoe UI",sans-serif;padding-top:6px}
+.retour .cartes{max-width:820px;margin-top:8px}.retour p{text-shadow:0 1px 3px rgba(10,14,16,.85),0 0 10px rgba(10,14,16,.5)}#rebours{text-shadow:none}
+@container scene (max-width:900px){.retour{grid-template-columns:1fr}#rebours{width:66px;height:66px;font-size:42px}}
+
+/* Fin */
+.fin{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:20px clamp(18px,4cqw,60px);padding:clamp(16px,3cqw,40px);background:linear-gradient(90deg,rgba(15,18,21,.42),rgba(15,18,21,.62))}
+.issue{display:flex;flex-direction:column;justify-content:space-between;gap:16px}.issue h2{font-size:clamp(40px,6.4cqw,84px)}.issue p{font-weight:700;font-size:19px;line-height:1.35}
+.bilan{display:grid;grid-template-columns:repeat(2,auto);justify-content:start;gap:10px 34px;margin-bottom:20px}.bilan div{display:flex;flex-direction:column-reverse}.bilan dt{font-size:15px;font-weight:600;line-height:1.2}.bilan dd{font:700 27px/1.15 B612,"Segoe UI",sans-serif}
+.actions{display:flex;flex-wrap:wrap;gap:12px}.recompense{display:flex;align-items:center;gap:14px;margin-top:20px}.recompense>.piece{width:58px;height:58px}.recompense p>b{display:block;font:700 34px/1.1 B612,"Segoe UI",sans-serif;color:var(--jaune)}.recompense .solde.nu{display:block;font-size:17px}.recompense .solde.nu b{font-size:17px}
+.defile{align-self:center;max-height:100%;overflow:auto;background:rgba(21,24,27,.86);border-radius:4px;padding:8px 18px 12px}
+.scores{width:100%;border-collapse:collapse;font-size:clamp(14px,1.35cqw,17px)}.scores th{font-size:14px;font-weight:600;text-align:right;padding:8px 6px 6px;color:#c6cacb}.scores td{padding:clamp(3px,.95cqh,9px) 6px clamp(1px,.7cqh,6px);border-top:1px solid rgba(251,250,244,.18);text-align:right;font-family:B612,"Segoe UI",sans-serif;line-height:1.25}
+.scores :is(td,th):is(:nth-child(2),:nth-child(3)){text-align:left;font-family:Overpass,sans-serif}.scores td:nth-child(2){font-weight:800}.scores .toi td{background:var(--jaune);color:var(--noir);border-color:var(--jaune)}
+@container scene (max-width:900px){.fin{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.issue{gap:14px}.bilan{display:none}.recompense{margin-top:10px}.recompense>.piece{width:44px;height:44px}.recompense p>b{font-size:26px}.scores :is(td,th):nth-child(3){display:none}.defile{align-self:end}}
+@container scene (max-width:480px){.defile{padding:6px 10px 10px}.scores :is(td,th){padding-left:4px;padding-right:4px}.actions{gap:8px}.actions button{padding:4px 14px 0;min-height:48px;font-size:17px}}
+.temps strong.presse{background:var(--rouge)}
+#armes li{transition:opacity .2s}#armes .vide{opacity:.55}
+.gaz.chaud{background:linear-gradient(0deg,#ff5140 var(--g,100%),rgba(21,24,27,.45) 0)}
+#consigne{left:50%;translate:-50%;bottom:clamp(128px,19cqh,172px);display:flex;flex-wrap:wrap;justify-content:center;gap:5px 16px;width:max-content;max-width:min(64cqw,1000px);padding:7px 14px 4px;border-radius:4px;background:rgba(21,24,27,.72);font-size:15px;text-shadow:none}
+kbd{display:inline-block;padding:2px 7px 0;border:1.5px solid currentColor;border-radius:4px;font:700 13px/1.35 B612,"Segoe UI",sans-serif}
+@container scene (max-width:1000px){#consigne{bottom:190px;max-width:92cqw;font-size:14px;gap:4px 12px}}@container scene (max-width:560px){#consigne{bottom:215px}.abattu .cartes{margin-right:-16px}}
+#note{position:absolute;z-index:4;left:50%;top:76px;translate:-50%;max-width:min(560px,90%);padding:10px 18px 7px;border-radius:4px;background:var(--jaune);color:var(--noir);font-weight:700;font-size:16px;line-height:1.35;text-align:center}
+.issue h2{line-height:1}.scores .eux td:nth-child(2){color:#ff8d80}.scores .nous td:nth-child(2){color:#86d1ff}
+
+/* Téléphone couché : tout tient sur une rangée */
+@container scene (max-height:480px){.hangar,.boutique,.abattu,.fin{padding:10px 16px 12px;gap:6px}.haut h1{font-size:21px}.haut button,.haut .solde{min-height:38px;font-size:14.5px;padding:3px 11px 0}.haut .solde b{font-size:17px}.haut .solde .piece{width:22px;height:22px}
+.fiche{width:auto}.fiche #texte,#stats,#armes-f{display:none}.fiche #role{font-size:15px}.fiche h2{font-size:30px;margin:0}
+.bas{grid-template-columns:1fr;gap:8px}.bas .cartes,.retour .cartes{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}.bas .cartes button,.retour .cartes button{flex:0 0 96px;font-size:14.5px;padding:0 6px 4px}.cartes img{width:calc(100% + 12px);margin:0 -6px -5px}
+.partie{grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.5fr);gap:4px 14px}.partie label,.partie label:nth-child(-n+2){grid-column:auto;font-size:12.5px}.partie select{min-height:34px;font-size:15px;margin-top:0;padding-right:20px;text-overflow:ellipsis}.partie .jaune{grid-column:auto;justify-self:stretch;min-height:46px;padding:3px 8px 0;font-size:18px}
+.titre h2{font-size:28px}.titre p{display:none}.rayon{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.article{padding:0 10px 8px}.article img{width:min(100%,120px)}.article h3{font-size:15.5px}.niv{font-size:13px}.tarif{font-size:18px}.tarif .piece{width:18px;height:18px}.article .jaune{min-height:38px;margin-top:6px;font-size:14px}
+.rouge{padding:8px 16px 6px}.rouge h2{font-size:30px}.retour{grid-template-columns:auto minmax(0,1fr);gap:6px 18px}#rebours{width:62px;height:62px;font-size:40px}.retour .n,.retour>p{font-size:16px}.retour .cartes{max-width:none;margin-top:4px}
+.fin{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);grid-template-rows:1fr}.issue h2{font-size:40px}.recompense{margin-top:6px}.defile{align-self:center}.boite{padding:12px 18px}.boite h2{font-size:24px;margin-bottom:8px}.pile{gap:6px}.pile button{min-height:42px;font-size:17px}}
+
+/* Au doigt */
+.doigts{position:absolute;inset:0;z-index:1;pointer-events:none;user-select:none;-webkit-user-select:none}.doigts button{position:absolute;pointer-events:auto;touch-action:none;width:62px;height:62px;padding:3px 2px 0;border:2px solid rgba(251,250,244,.6);border-radius:50%;background:rgba(21,24,27,.42);font-weight:800;font-size:13px;line-height:1.05;-webkit-touch-callout:none}.doigts button:is(.tenu,.actif){background:var(--jaune);color:var(--noir);border-color:var(--noir)}
+.manche{position:absolute;left:104px;bottom:-16px;top:auto;width:124px;height:124px;margin:-62px 0 0 -62px;border:2px solid rgba(251,250,244,.45);border-radius:50%;background:rgba(21,24,27,.25)}.manche:not(.tenu){bottom:28px}.manche i{position:absolute;left:33px;top:33px;width:54px;height:54px;border-radius:50%;background:rgba(251,250,244,.55)}
+.doigts [data-d=tir]{right:22px;bottom:64px;width:92px;height:92px;font-size:19px;background:rgba(211,40,27,.6)}.doigts [data-d=tir2]{right:126px;bottom:36px;width:74px;height:74px;font-size:15px}.doigts [data-d=leurre]{right:122px;bottom:122px}.doigts [data-d=cible]{right:44px;bottom:168px}.doigts [data-d=arme]{right:212px;bottom:30px}.doigts [data-d=plus]{right:190px;bottom:176px}.doigts [data-d=moins]{right:204px;bottom:104px}.doigts [data-d=fonce]{right:118px;bottom:196px}.doigts [data-d=zoom]{right:118px;bottom:196px}.doigts [data-d=pause]{left:50%;top:8px;translate:-50%;width:auto;height:40px;padding:3px 16px 0;border-radius:4px;font-size:15px}
+.doigts:is([data-genre=char],[data-genre=dca]) :is([data-d=plus],[data-d=moins],[data-d=fonce]),.doigts:is([data-genre=avion],[data-genre=helico]) [data-d=zoom]{display:none}
+.tactile .radar-r{bottom:auto;top:clamp(12px,2cqw,24px)}.tactile #radar{width:clamp(104px,22cqh,150px)}.tactile .fil{right:clamp(130px,24cqh,190px)}.tactile .tableau-bord{bottom:auto;top:62px}.tactile #armes{left:auto;right:16px;bottom:8px;translate:none;transform:scale(.72);transform-origin:right bottom;opacity:.9}.tactile #armes li>span{display:none}.tactile #consigne{display:none}.tactile .coque{width:64px}
+@media (orientation:portrait) and (max-width:700px){.tactile[data-ecran=jeu]::after{content:"Tourne ton téléphone à l’horizontale pour mieux voir";position:absolute;left:12px;right:12px;top:42%;padding:10px 14px 7px;border-radius:4px;background:var(--jaune);color:var(--noir);font-weight:700;text-align:center;animation:part .4s 5s forwards;pointer-events:none}}@keyframes part{to{opacity:0;visibility:hidden}}
+
+/* Panneaux : pause, commandes, réglages, pointage */
+.panneau{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:rgba(12,14,16,.62);overflow:auto}
+.manette .panneau{bottom:32px}
+.boite{width:min(100%,430px);max-height:100%;overflow:auto;padding:18px 26px 20px;border-radius:6px;background:var(--noir);box-shadow:0 12px 50px rgba(0,0,0,.45)}.boite.large{width:min(100%,1080px)}
+.boite h2{font-size:clamp(28px,3.4cqw,40px);margin-bottom:14px}.pile{display:grid;gap:10px}.pile button{width:100%}.boite .contour{background:none}
+.reg{display:grid;gap:4px}.reg label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 14px;min-height:48px;padding-top:3px;border-top:1px solid rgba(251,250,244,.18);font-weight:600;font-size:16.5px;cursor:pointer}.reg label:first-child{border:0}.reg output{font:700 15px B612,"Segoe UI",sans-serif;text-align:right}
+.reg input[type=range]{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--jaune);cursor:pointer}.reg input[type=checkbox]{appearance:none;width:46px;height:26px;margin:0;border-radius:13px;background:#5c6367;position:relative;cursor:pointer}.reg input[type=checkbox]::after{content:"";position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:50%;background:var(--blanc);transition:translate .15s}.reg input[type=checkbox]:checked{background:var(--jaune)}.reg input[type=checkbox]:checked::after{translate:20px;background:var(--noir)}
+.reg select{min-height:40px;padding:2px 10px 0;border:2px solid rgba(251,250,244,.5);border-radius:4px;background:var(--noir);font-weight:700;font-size:16px}.boite>button{margin-top:18px}
+.touches{align-items:start;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 36px;font-size:15.5px;line-height:1.3}.touches table{width:100%;border-collapse:collapse}.touches caption{text-align:left;font-weight:900;font-size:19px;padding-bottom:4px}.touches th{font-weight:600;font-size:13.5px;text-align:left;color:#b8bdbf;padding:2px 8px 2px 0}.touches td{padding:4px 8px 2px 0;border-top:1px solid rgba(251,250,244,.18);vertical-align:top}.touches td:nth-child(n+2){font-weight:700;width:27%}.boite .fin-c{margin-top:14px;font-size:15px;color:#c6cacb;line-height:1.4}
+.boite.score{padding:8px 20px 10px;background:rgba(21,24,27,.92)}.score .scores{font-size:clamp(13px,1.9cqh,17px)}.score .scores td{padding-top:clamp(1px,.5cqh,7px);padding-bottom:clamp(0px,.3cqh,5px);line-height:1.2}
+@container scene (max-width:760px){.touches{grid-template-columns:1fr}.boite{padding:16px 16px 18px}}
+
+</style>
+
+<main id="scene" data-ecran="hangar">
+  <canvas id="vue"></canvas><canvas id="hud" aria-label="Vue du combat"></canvas>
+  <div id="charge"><p>Construction de la ville en ruines</p><i><b id="barre-ch"></b></i></div>
+  <p id="aide" aria-hidden="true"></p><p id="note" role="status" hidden></p>
+
+  <div class="e hangar" data-e="hangar">
+    <div class="haut"><h1>Flightwar</h1><p class="solde"><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg><b>0</b> pièces</p><button data-aller="boutique">Boutique</button><button data-panneau="commandes">Commandes</button><button data-panneau="reglages">Réglages</button><button data-plein hidden>Plein écran</button></div>
+    <div class="fiche">
+      <p id="role">Avion d’attaque</p>
+      <h2 id="nom">A-10 Warthog</h2>
+      <p id="texte">Lent, blindé, presque impossible à abattre d’une seule rafale. Son canon de 30 mm découpe tout ce qui passe devant le nez.</p>
+      <ul id="stats"><li><span>Vitesse</span><i><b></b></i></li><li><span>Maniabilité</span><i><b></b></i></li><li><span>Blindage</span><i><b></b></i></li><li><span>Puissance de feu</span><i><b></b></i></li></ul><ul id="armes-f"></ul>
+    </div>
+    <div class="bas">
+      <div class="cartes" role="group" aria-label="Choix de l’engin">
+        <button data-t="a10" aria-pressed="true"><img data-vue="a10" alt=""><span>A-10</span></button>
+        <button data-t="f22" aria-pressed="false"><img data-vue="f22" alt=""><span>F-22</span><i class="prix" hidden><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>500</i></button>
+        <button data-t="f35" aria-pressed="false"><img data-vue="f35" alt=""><span>F-35</span><i class="prix" hidden><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>375</i></button>
+        <button data-t="sr71" aria-pressed="false"><img data-vue="sr71" alt=""><span>SR-71</span><i class="prix" hidden><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>250</i></button>
+        <button data-t="ah64" aria-pressed="false"><img data-vue="ah64" alt=""><span>AH-64</span><i class="prix" hidden><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>150</i></button>
+        <button data-t="ka52" aria-pressed="false"><img data-vue="ka52" alt=""><span>Ka-52</span></button>
+        <button data-t="m24" aria-pressed="false"><img data-vue="m24" alt=""><span>M24</span></button>
+        <button data-t="tiger" aria-pressed="false"><img data-vue="tiger" alt=""><span>Tiger I</span></button>
+        <button data-t="leclerc" aria-pressed="false"><img data-vue="leclerc" alt=""><span>Leclerc</span></button>
+        <button data-t="gepard" aria-pressed="false"><img data-vue="gepard" alt=""><span>Gepard</span></button>
+        <button data-t="tunguska" aria-pressed="false"><img data-vue="tunguska" alt=""><span>Tunguska</span></button>
+      </div>
+      <div class="partie">
+        <label for="s-carte">Carte<select id="s-carte"><option value="ville">Ville en ruines</option><option value="fjord">Fjord</option></select></label>
+        <label for="s-mode">Mode<select id="s-mode"><option value="solo">Chacun pour soi</option><option value="equipes">Deux équipes</option></select></label>
+        <label for="s-nb">Ennemis IA<select id="s-nb"><option selected>26</option><option>34</option><option>42</option></select></label>
+        <label for="s-dif">Niveau<select id="s-dif"><option value="0">Recrue</option><option value="1" selected>Vétéran</option><option value="2">As</option></select></label>
+        <label for="s-dur">Durée<select id="s-dur"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="15">15 min</option></select></label>
+        <button class="jaune" id="partir" data-aller="jeu">Décoller</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="e boutique" data-e="boutique" hidden>
+    <div class="haut"><h1>Flightwar</h1><p class="solde"><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg><b>0</b> pièces</p><button data-aller="hangar">Hangar</button></div>
+    <div class="titre"><h2>Boutique</h2><p>Finis tes manches pour gagner des pièces : 20 pour la 1re place, de moins en moins ensuite, 1 pour la dernière.</p></div>
+    <ul class="rayon">
+      <li class="article" data-v="ah64"><img data-vue="ah64" alt=""><h3>AH-64 Apache</h3><p class="niv"><span>Niveau 2</span><i style="--n:2"></i></p><p class="tarif"><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>150</p><button class="jaune acheter">Acheter</button></li>
+      <li class="article" data-v="sr71"><img data-vue="sr71" alt=""><h3>SR-71 Blackbird</h3><p class="niv"><span>Niveau 3</span><i style="--n:3"></i></p><p class="tarif"><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>250</p><button class="jaune acheter">Acheter</button></li>
+      <li class="article" data-v="f35"><img data-vue="f35" alt=""><h3>F-35 Lightning II</h3><p class="niv"><span>Niveau 4</span><i style="--n:4"></i></p><p class="tarif"><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>375</p><button class="jaune acheter">Acheter</button></li>
+      <li class="article" data-v="f22"><img data-vue="f22" alt=""><h3>F-22 Raptor</h3><p class="niv"><span>Niveau 5</span><i style="--n:5"></i></p><p class="tarif"><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>500</p><button class="jaune acheter">Acheter</button></li>
+    </ul>
+  </div>
+
+  <div class="e vol" data-e="jeu" hidden>
+    <div class="temps"><strong id="chrono">10:00</strong><div><span class="toi" id="s-toi">Toi</span><b class="toi" id="s-toi-n">0</b><span id="s-lui"></span><b id="s-lui-n">0</b></div></div>
+    <ol class="fil" id="fil"></ol>
+    <p class="alerte" id="alerte" hidden></p>
+    <div class="tableau-bord"><div class="coque"><img id="sil" alt=""><img id="sil2" alt="" hidden><b id="coque">100 %</b></div><div class="gaz"></div><dl><dt>Vitesse</dt><dd id="vVit"></dd><dt id="lAlt">Hauteur</dt><dd id="vAlt"></dd><dt id="lGaz">Gaz</dt><dd id="vGaz"></dd></dl></div>
+    <p id="consigne" hidden></p>
+    <ul id="armes"></ul>
+    <div class="radar-r"><canvas id="radar" aria-label="Radar"></canvas></div>
+  </div>
+  <div class="doigts" id="doigts" hidden><div class="manche"><i></i></div><button data-d="pause">Pause</button><button data-d="cible">Cible</button><button data-d="arme">Arme</button><button data-d="leurre">Leurres</button><button data-d="zoom">Lunette</button><button data-d="plus">Gaz +</button><button data-d="moins">Gaz −</button><button data-d="fonce">Foncer</button><button data-d="tir2">Tir 2</button><button data-d="tir">Feu</button></div>
+
+  <div class="e abattu" hidden>
+    <div class="rouge"><p id="sig1"></p><h2 id="sig2"></h2><p id="sig3"></p></div>
+    <div class="retour">
+      <p class="n"><span id="rebours">5</span><span><span id="sec">secondes</span> avant<br>de repartir</span></p>
+      <div><p style="font-weight:700">Garde ton engin ou change maintenant</p>
+      <div class="cartes" role="group" aria-label="Engin pour la prochaine vie">
+        <button data-t="a10" aria-pressed="true"><img data-vue="a10" alt=""><span>A-10</span></button>
+        <button data-t="f22" aria-pressed="false"><img data-vue="f22" alt=""><span>F-22</span><i class="prix" hidden><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>500</i></button>
+        <button data-t="f35" aria-pressed="false"><img data-vue="f35" alt=""><span>F-35</span><i class="prix" hidden><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>375</i></button>
+        <button data-t="sr71" aria-pressed="false"><img data-vue="sr71" alt=""><span>SR-71</span><i class="prix" hidden><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>250</i></button>
+        <button data-t="ah64" aria-pressed="false"><img data-vue="ah64" alt=""><span>AH-64</span><i class="prix" hidden><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg>150</i></button>
+        <button data-t="ka52" aria-pressed="false"><img data-vue="ka52" alt=""><span>Ka-52</span></button>
+        <button data-t="m24" aria-pressed="false"><img data-vue="m24" alt=""><span>M24</span></button>
+        <button data-t="tiger" aria-pressed="false"><img data-vue="tiger" alt=""><span>Tiger I</span></button>
+        <button data-t="leclerc" aria-pressed="false"><img data-vue="leclerc" alt=""><span>Leclerc</span></button>
+        <button data-t="gepard" aria-pressed="false"><img data-vue="gepard" alt=""><span>Gepard</span></button>
+        <button data-t="tunguska" aria-pressed="false"><img data-vue="tunguska" alt=""><span>Tunguska</span></button>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="e fin" data-e="fin" hidden>
+    <div class="issue">
+      <div><h2 id="f-place"></h2><p id="f-qui"></p>
+        <div class="recompense"><svg class="piece" aria-hidden="true"><use href="#i-piece"/></svg><p><b>+<span id="gagne">0</span> pièce<span id="pieces-s">s</span></b><span class="solde nu">Solde : <b>0</b></span></p></div></div>
+      <div>
+        <dl class="bilan"><div><dt>Précision au canon</dt><dd></dd></div><div><dt>Meilleure série</dt><dd></dd></div><div><dt>Missiles au but</dt><dd></dd></div><div><dt>Missiles esquivés</dt><dd></dd></div></dl>
+        <div class="actions"><button class="jaune" data-aller="jeu">Rejouer</button><button class="contour" data-aller="boutique">Boutique</button><button class="contour" data-aller="hangar">Hangar</button></div>
+      </div>
+    </div>
+    <div class="defile" tabindex="0" aria-label="Tableau de pointage"><table class="scores"><thead><tr><th></th><th>Pilote</th><th>Engin</th><th>Élim.</th><th>Aides</th><th>Morts</th><th>Pièces</th></tr></thead><tbody id="scores"></tbody></table></div>
+  </div>
+
+  <div class="panneau" id="p-pause" role="dialog" aria-label="Pause" hidden><div class="boite"><h2>Pause</h2><div class="pile"><button class="jaune" id="reprendre" data-premier>Reprendre</button><button class="contour" data-panneau="commandes">Commandes</button><button class="contour" data-panneau="reglages">Réglages</button><button class="contour" data-plein hidden>Plein écran</button><button class="contour" id="quitter">Quitter la manche, sans pièces</button></div></div></div>
+
+  <div class="panneau" id="p-reglages" role="dialog" aria-label="Réglages" hidden><div class="boite"><h2>Réglages</h2><div class="reg">
+    <label for="r-volume">Volume<output></output><input type="range" id="r-volume" min="0" max="100" step="1" data-premier></label>
+    <label for="r-sens">Sensibilité de la souris<output></output><input type="range" id="r-sens" min="0.3" max="3" step="0.1"></label>
+    <label for="r-sensm">Sensibilité de la manette<output></output><input type="range" id="r-sensm" min="0.3" max="2.5" step="0.1"></label>
+    <label for="r-inverse">Inverser haut et bas en avion<input type="checkbox" id="r-inverse"></label>
+    <label for="r-assiste">Aide à la visée à la manette<input type="checkbox" id="r-assiste"></label>
+    <label for="r-vibre">Vibrations de la manette<input type="checkbox" id="r-vibre"></label>
+    <label for="r-qualite">Qualité de l’image<select id="r-qualite"><option value="auto">Automatique</option><option value="belle">Belle</option><option value="legere">Légère</option></select></label>
+  </div><button class="jaune" data-ferme>Fermer</button></div></div>
+
+  <div class="panneau" id="p-commandes" role="dialog" aria-label="Commandes" hidden><div class="boite large"><h2>Commandes</h2><div class="touches">
+    <table><caption>En avion</caption><tr><th></th><th>Clavier, souris</th><th>Manette</th></tr><tr><td>Piloter</td><td>Souris</td><td>Stick gauche</td></tr><tr><td>Plus ou moins de gaz</td><td>W S</td><td>A B</td></tr><tr><td>Plein gaz, postcombustion</td><td>Maj</td><td>A tenu</td></tr><tr><td>Aérofrein, virage serré</td><td>Espace</td><td>B tenu</td></tr><tr><td>Roulis à gauche, à droite</td><td>A D</td><td>◄ ►</td></tr><tr><td>Bouger la caméra</td><td>C : derrière toi</td><td>Stick droit</td></tr></table>
+    <table><caption>En hélicoptère</caption><tr><th></th><th>Clavier, souris</th><th>Manette</th></tr><tr><td>Avancer, reculer</td><td>W S</td><td>Stick gauche</td></tr><tr><td>Tourner</td><td>Souris</td><td>Stick gauche</td></tr><tr><td>Caméra et canon</td><td>Souris</td><td>Stick droit</td></tr><tr><td>Glisser de côté</td><td>A D</td><td>◄ ►</td></tr><tr><td>Monter, descendre</td><td>Espace, C</td><td>A B</td></tr><tr><td>Foncer</td><td>Maj</td><td>L3</td></tr></table>
+    <table><caption>En char et en antiaérien</caption><tr><th></th><th>Clavier, souris</th><th>Manette</th></tr><tr><td>Caméra, la tourelle suit</td><td>Souris</td><td>Stick droit</td></tr><tr><td>Rouler, tourner</td><td>W S A D</td><td>Stick gauche</td></tr><tr><td>Lunette de tir</td><td>Maj</td><td>LT</td></tr><tr><td>Frein</td><td>Espace</td><td>B</td></tr></table>
+    <table><caption>Dans tous les engins</caption><tr><th></th><th>Clavier, souris</th><th>Manette</th></tr><tr><td>Canon</td><td>Clic gauche</td><td>RT</td></tr><tr><td>Missile, roquettes, mitrailleuse</td><td>Clic droit, F</td><td>RB</td></tr><tr><td>Changer d’arme ou d’obus</td><td>R</td><td>LB</td></tr><tr><td>Cible suivante</td><td>T</td><td>Y</td></tr><tr><td>Leurres ou fumigènes</td><td>X</td><td>X</td></tr><tr><td>Changer de vue</td><td>V</td><td>R3</td></tr><tr><td>Pointage</td><td>Tab</td><td>View</td></tr><tr><td>Pause</td><td>Échap ou P</td><td>Menu</td></tr><tr><td>Couper le son</td><td>M</td><td></td></tr></table>
+  </div><p class="fin-c">Le rond jaune relié à ta cible montre où tirer pour la toucher : mets ton viseur dessus. À la manette, en avion, le viseur est le nez de l’appareil. Pose-toi doucement sur une piste, gaz coupés, et ton avion se répare une fois arrêté. Sur une manette PlayStation, A devient Croix, B Rond, X Carré, Y Triangle, et LB, RB, LT, RT deviennent L1, R1, L2, R2.</p><button class="jaune" data-ferme data-premier>Fermer</button></div></div>
+
+  <div class="panneau" id="p-pointage" hidden><div class="boite large score"><table class="scores"><thead><tr><th></th><th>Pilote</th><th>Engin</th><th>Élim.</th><th>Aides</th><th>Morts</th></tr></thead><tbody id="scores2"></tbody></table></div></div>
+</main>
+
+<script type="module" src="js/jeu.js"></script>
+</body>
+</html>
