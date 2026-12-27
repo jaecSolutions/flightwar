@@ -1,0 +1,10 @@
+// Le Worker Cloudflare qui sert le jeu. Un push sur main met https://flightwar.jaec.ca à jour.
+{
+  "name": "flightwar",
+  "compatibility_date": "2026-12-17",
+  // Seuls index.html et js/ vont sur le site : le reste du repo (README, historique Git) reste privé.
+  // Pour ajouter un dossier au site, l'écrire avant « dist » dans cette commande.
+  "build": { "command": "mkdir -p dist && cp -R index.html js dist" },
+  "assets": { "directory": "dist" },
+  "routes": [{ "pattern": "flightwar.jaec.ca", "custom_domain": true }]
+}

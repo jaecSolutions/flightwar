@@ -2,12 +2,14 @@
 
 Jeu de combat 3D en deathmatch, jouable dans le navigateur, au clavier et à la souris, à la manette ou au doigt. Tous les ennemis sont conduits par l'ordinateur.
 
+**Jouer : https://flightwar.jaec.ca**
+
 - **11 engins à piloter** : A-10, F-22, F-35, SR-71, AH-64, Ka-52, M24 Chaffee, Tiger I, Leclerc, Gepard et 9K22 Tunguska.
 - **2 cartes** : une ville en ruines au coucher du soleil et un fjord.
 - **2 modes** : chacun pour soi ou deux équipes, contre 26, 34 ou 42 ennemis, plus 6 navires de guerre.
 - **Des pièces à gagner** : 20 pour la première place, jusqu'à 1 pour la dernière. Elles servent à acheter le AH-64 (150), le SR-71 (250), le F-35 (375) et le F-22 (500).
 
-## Lancer le jeu
+## Lancer le jeu sur son ordinateur
 
 Rien à installer ni à compiler, mais il faut un petit serveur : un double-clic sur `index.html` ne suffit pas, parce que les navigateurs bloquent les modules JavaScript ouverts comme simples fichiers.
 
@@ -55,9 +57,15 @@ Il faut un navigateur récent avec WebGL 2 et une connexion Internet, car Three.
 | Pause | Échap ou P | Menu |
 | Couper le son | M | |
 
+## Mise en ligne
+
+Le site est servi par le Worker Cloudflare `flightwar`, relié à ce repo : un push sur `main` le met à jour tout seul. La configuration est dans `wrangler.jsonc`.
+
+Seuls `index.html` et le dossier `js/` sont publiés. Pour ajouter un dossier au site, des images par exemple, l'ajouter à la commande de copie dans ce fichier.
+
 ## Sauvegarde
 
-Les pièces, les achats et les réglages restent dans le navigateur (`localStorage`). Ils ne passent pas d'un appareil à l'autre, et ceux de la version en ligne dans Claude ne suivent pas ici.
+Les pièces, les achats et les réglages restent dans le navigateur (`localStorage`). Ils ne passent pas d'un appareil à l'autre, et ceux gagnés dans la version de Claude ne suivent pas sur le site.
 
 ## Le code
 
